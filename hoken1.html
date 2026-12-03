@@ -2096,10 +2096,12 @@
 
       const optArea = document.getElementById('quiz-options-area');
       if (q.format === 'choice' || q.format === 'tf') {
-        optArea.innerHTML = q.options.map((opt, idx) => `
-          <button type="button" data-opt-idx="${idx}" class="quiz-opt-btn w-full text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-teal-400 text-sm font-medium text-slate-800 transition flex items-start gap-2.5">
-            <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${q.format === 'choice' ? ['ア', 'イ', 'ウ', 'エ'][idx] : (idx === 0 ? '○' : '×')}</span>
-            <span>${opt}</span>
+        // 4択は選択肢の並びをシャッフルする（○×は ○→× の順を維持）
+        const quizOrder = q.format === 'choice' ? shuffleArray(q.options.map((_, i) => i)) : q.options.map((_, i) => i);
+        optArea.innerHTML = quizOrder.map((origIdx, dispIdx) => `
+          <button type="button" data-opt-idx="${origIdx}" class="quiz-opt-btn w-full text-left p-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-teal-400 text-sm font-medium text-slate-800 transition flex items-start gap-2.5">
+            <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${q.format === 'choice' ? ['ア', 'イ', 'ウ', 'エ'][dispIdx] : (origIdx === 0 ? '○' : '×')}</span>
+            <span>${q.options[origIdx]}</span>
           </button>
         `).join('');
       } else {
@@ -2261,6 +2263,11 @@
         timerId: null,
         modeLabel: `${count}問模試`
       };
+      // 4択の選択肢の並びをシャッフルしてセッション中は固定する（○×は順序維持）
+      mockSession.optionOrders = mockSession.questions.map(q => {
+        const base = (q.options || []).map((_, i) => i);
+        return q.format === 'choice' ? shuffleArray(base) : base;
+      });
       document.getElementById('mock-intro-card').classList.add('hidden');
       document.getElementById('mock-result-container').classList.add('hidden');
       document.getElementById('mock-active-container').classList.remove('hidden');
@@ -2301,12 +2308,13 @@
       const optArea = document.getElementById('mock-options-area');
       const curAns = mockSession.answers[mockSession.idx];
       if (q.format === 'choice' || q.format === 'tf') {
-        optArea.innerHTML = q.options.map((opt, idx) => {
-          const selected = curAns === idx;
+        const mockOrder = (mockSession.optionOrders && mockSession.optionOrders[mockSession.idx]) || q.options.map((_, i) => i);
+        optArea.innerHTML = mockOrder.map((origIdx, dispIdx) => {
+          const selected = curAns === origIdx;
           return `
-            <button type="button" data-mock-opt="${idx}" class="mock-opt-btn w-full text-left p-3.5 rounded-xl border text-sm font-medium transition flex items-start gap-2.5 ${selected ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800'}">
-              <span class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${selected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">${q.format === 'choice' ? ['ア', 'イ', 'ウ', 'エ'][idx] : (idx === 0 ? '○' : '×')}</span>
-              <span>${opt}</span>
+            <button type="button" data-mock-opt="${origIdx}" class="mock-opt-btn w-full text-left p-3.5 rounded-xl border text-sm font-medium transition flex items-start gap-2.5 ${selected ? 'border-indigo-600 bg-indigo-50 text-indigo-950' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-800'}">
+              <span class="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 ${selected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">${q.format === 'choice' ? ['ア', 'イ', 'ウ', 'エ'][dispIdx] : (origIdx === 0 ? '○' : '×')}</span>
+              <span>${q.options[origIdx]}</span>
             </button>
           `;
         }).join('');
@@ -2571,12 +2579,13 @@
       const q = quizSession.questions[quizSession.idx];
       const isCorrect = chosen === q.answer;
 
-      document.querySelectorAll('.quiz-opt-btn').forEach((b, idx) => {
+      document.querySelectorAll('.quiz-opt-btn').forEach((b) => {
         b.disabled = true;
         b.classList.remove('hover:bg-slate-50', 'hover:border-teal-400');
-        if (idx === q.answer) {
+        const bIdx = Number(b.dataset.optIdx);
+        if (bIdx === q.answer) {
           b.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-900');
-        } else if (idx === chosen && !isCorrect) {
+        } else if (bIdx === chosen && !isCorrect) {
           b.classList.add('border-rose-500', 'bg-rose-50', 'text-rose-900');
         }
       });
